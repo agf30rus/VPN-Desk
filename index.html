@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>VPN Desk — Mini App</title>
+  <!-- Telegram WebApp SDK -->
+  <script src="https://telegram.org"></script>
+  <style>
+    :root {
+      --bg-gradient: linear-gradient(180deg, #1C1C1E 0%, #000000 100%);
+      --card-bg: rgba(28, 28, 30, 0.78);
+      --card-border: rgba(255, 255, 255, 0.09);
+      --accent: #4FD1C5;
+      --accent-dark: #051B19;
+      --accent-soft: rgba(79, 209, 197, 0.16);
+      --text-main: #FFFFFF;
+      --text-muted: #8E8E93;
+      --glass-bg: rgba(28, 28, 30, 0.72);
+      --glass-border: rgba(255, 255, 255, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      min-height: 100vh;
+      background: #000000;
+      background-image: var(--bg-gradient);
+      background-attachment: fixed;
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      overflow-x: hidden;
+    }
+
+    .app {
+      max-width: 440px;
+      margin: 0 auto;
+      padding: 16px 16px calc(105px + env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* Шапка */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 4px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand__logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, #4FD1C5 0%, #285E61 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #051B19;
+      font-weight: 800;
+      font-size: 16px;
+      box-shadow: 0 4px 16px rgba(79, 209, 197, 0.25);
+    }
+
+    .brand__name {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .demo-toggle {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--card-border);
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    /* Экран / Вкладка */
+    .tab-view {
+      display: none;
+      flex-direction: column;
+      gap: 18px;
+      animation: fadeIn 0.2s ease;
+    }
+
+    .tab-view.is-active {
+      display: flex;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .section-title {
+      font-size: 13px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      margin-bottom: -8px;
+    }
+
+    /* --- Плашка подписки в стиле Happ --- */
+    .sub-card {
+      display: flex;
+      align-items: stretch;
+      background: linear-gradient(135deg, rgba(79, 209, 197, 0.14) 0%, rgba(28, 28, 30, 0.92) 55%);
+      border: 1px solid rgba(79, 209, 197, 0.38);
+      border-radius: 18px;
+      overflow: hidden;
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+    }
+
+    .sub-card--inactive {
+      background: rgba(28, 28, 30, 0.85);
+      border-color: var(--card-border);
+    }
+
+    .sub-card__badge {
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+      background-color: var(--accent);
+      color: var(--accent-dark);
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-align: center;
+      padding: 14px 7px;
+    }
+
+    .sub-card--inactive .sub-card__badge {
+      background-color: #3A3A3C;
+      color: #AEAEB2;
+    }
+
+    .sub-card__info {
+      flex: 1;
+      padding: 16px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .sub-card__title {
+      font-size: 17px;
+      font-weight: 700;
+      color: #FFFFFF;
+    }
+
+    .sub-card__meta {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .sub-card__status {
+      background-color: var(--accent-soft);
+      color: var(--accent);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 6px;
+    }
+
+    .sub-card__status--off {
+      background-color: rgba(255, 69, 58, 0.16);
+      color: #FF453A;
+    }
+
+    .sub-card__actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding-right: 14px;
+    }
+
+    .circle-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.08);
+      color: #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+
+    .circle-btn:active {
+      transform: scale(0.9);
+    }
+
+    .circle-btn--primary {
+      background: var(--accent);
+      color: var(--accent-dark);
+      border: none;
+    }
+
+    /* Кнопка быстрого подключения к Happ */
+    .happ-box {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 18px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .happ-box__top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .happ-box__title {
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .happ-box__sub {
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    .btn-primary {
+      width: 100%;
+      padding: 15px;
+      border-radius: 14px;
+      border: none;
+      background: var(--accent);
+      color: var(--accent-dark);
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+
+    .btn-primary:active {
+      transform: scale(0.98);
+      opacity: 0.9;
+    }
+
+    .btn-secondary {
+      width: 100%;
+      padding: 13px;
+      border-radius: 14px;
+      border: 1px solid var(--card-border);
+      background: rgba(255, 255, 255, 0.06);
+      color: #FFFFFF;
+      font-size: 14px;
+      font-weight: 600;
+      text-decoration: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    /* Тарифы */
+    .plans-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .plan-card {
+      background: var(--card-bg);
+      border: 1.5px solid var(--card-border);
+      border-radius: 16px;
+      padding: 14px 10px;
+      text-align: center;
+      cursor: pointer;
+      position: relative;
+      transition: all 0.18s ease;
+    }
+
+    .plan-card.is-selected {
+      border-color: var(--accent);
+      background: rgba(79, 209, 197, 0.1);
+    }
+
+    .plan-card__tag {
+      position: absolute;
+      top: -9px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--accent);
+      color: var(--accent-dark);
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .plan-card__period {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .plan-card__price {
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .plan-card__per-month {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 3px;
+    }
+
+    /* Способы оплаты */
+    .pay-methods {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .pay-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      background: var(--card-bg);
+      border: 1.5px solid var(--card-border);
+      border-radius: 14px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .pay-item.is-selected {
+      border-color: var(--accent);
+      background: rgba(79, 209, 197, 0.08);
+    }
+
+    .pay-item__left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .pay-item__icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+    }
+
+    .pay-item__name {
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .pay-item__desc {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .radio-dot {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: 2px solid #48484A;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .pay-item.is-selected .radio-dot {
+      border-color: var(--accent);
+    }
+
+    .pay-item.is-selected .radio-dot::after {
+      content: "";
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    /* Поддержка */
+    .support-card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 18px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .faq-item {
+      padding: 12px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .faq-item:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .faq-q {
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .faq-a {
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
