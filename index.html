@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>VPN Desk</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #050707;
+      --surface: #111515;
+      --surface-2: #171c1c;
+      --line: rgba(255, 255, 255, 0.1);
+      --teal: #5eead4;
+      --teal-btn: #6ee7d8;
+      --teal-ink: #06211f;
+      --text: #f3f6f6;
+      --muted: #939e9e;
+      --amber: #f59e0b;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      font-variant-numeric: tabular-nums;
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(ellipse 90% 34% at 50% 0%, rgba(45, 212, 191, 0.22) 0%, rgba(15, 118, 110, 0.1) 50%, transparent 78%),
+        radial-gradient(circle at 50% 18%, #1a2222 0%, #050707 82%);
+      background-repeat: no-repeat;
+      background-attachment: fixed;
+      color: var(--text);
+      min-height: 100vh;
+      padding: 14px 16px 210px;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .hidden { display: none !important; }
+
+    /* Шапка */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .brand-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--line);
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--teal);
+      box-shadow: 0 0 8px var(--teal);
+    }
+    .top-actions { display: flex; gap: 6px; }
+    .top-btn {
+      padding: 7px 11px;
+      border-radius: 11px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--line);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    /* Заголовок */
+    .hero-head { margin-bottom: 16px; }
+    .hero-h1 {
+      font-size: 28px;
+      font-weight: 700;
+      line-height: 1.15;
+      letter-spacing: -0.4px;
+    }
+    .hero-h1 span { color: var(--teal); font-weight: 700; }
+    .hero-sub {
+      font-size: 13.5px;
+      font-weight: 400;
+      color: var(--muted);
+      line-height: 1.45;
+      margin-top: 8px;
+    }
+
+    /* Карточки сроков */
+    .term-card {
+      position: relative;
+      background: var(--surface);
+      border: 1.5px solid var(--line);
+      border-radius: 20px;
+      padding: 15px 16px;
+      margin-bottom: 11px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .term-card.active {
+      border-color: var(--teal);
+      background: linear-gradient(180deg, rgba(45, 212, 191, 0.14) 0%, rgba(17, 23, 23, 0.96) 62%);
+    }
+    .best-ribbon {
+      margin: -15px -16px 12px;
+      padding: 6px 12px;
+      border-radius: 18px 18px 0 0;
+      background: linear-gradient(90deg, #5eead4, #99f6e4);
+      color: var(--teal-ink);
+      font-size: 11.5px;
+      font-weight: 700;
+      text-align: center;
+      letter-spacing: 0.2px;
+    }
+    .term-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+    .term-title { font-size: 16px; font-weight: 600; }
+    .term-disc { font-size: 12.5px; font-weight: 600; color: var(--teal); margin-top: 3px; }
+    .term-sub { font-size: 12.5px; font-weight: 400; color: var(--muted); margin-top: 3px; }
+    .term-price { font-size: 22px; font-weight: 700; text-align: right; white-space: nowrap; }
+    .term-price small { font-size: 12.5px; color: var(--muted); font-weight: 500; }
+    .term-divider { height: 1px; background: var(--line); margin: 11px 0; }
+    .term-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    .strike { text-decoration: line-through; color: #6c7676; font-weight: 500; }
+    .term-total strong { color: var(--text); font-size: 14.5px; font-weight: 700; }
+
+    /* Блоки */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 15px 16px;
+      margin-bottom: 11px;
+    }
+    .devices-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+    .devices-title { font-size: 15.5px; font-weight: 600; line-height: 1.3; }
+    .devices-sub { font-size: 12.5px; color: var(--muted); line-height: 1.45; margin-top: 6px; }
+    .stepper {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      padding: 5px 10px;
+      margin-top: 12px;
+    }
+    .step-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .step-val { min-width: 22px; text-align: center; font-size: 15px; font-weight: 700; }
+
+    .trust-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 11px; }
+    .trust-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 13px 14px;
+    }
+    .trust-ico {
+      width: 30px;
+      height: 30px;
+      border-radius: 10px;
+      background: rgba(94, 234, 212, 0.14);
+      color: var(--teal);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      font-weight: 700;
+      margin-bottom: 9px;
+    }
+    .trust-text { font-size: 12.5px; line-height: 1.4; color: #e2e8e8; }
+    .trust-accent { color: var(--teal); font-weight: 600; }
+
+    .device-preview {
+      margin-top: 11px;
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 10px;
+      display: grid;
+      gap: 7px;
+    }
+    .dev-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12.5px;
+      padding: 7px 10px;
+      border-radius: 10px;
+      background: rgba(0, 0, 0, 0.25);
+    }
+
+    .promo-row { display: flex; gap: 8px; }
+    .input {
+      flex: 1;
+      background: #0a0d0d;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      padding: 11px 12px;
+      color: var(--text);
+      font-size: 13.5px;
+      outline: none;
+    }
+    .pay-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 13px 14px;
+      border-radius: 14px;
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+      margin-top: 8px;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .soon {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--amber);
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      padding: 3px 8px;
+      border-radius: 8px;
+    }
+
+    /* Рефералка */
+    .kpi-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 11px; }
+    .kpi {
+      background: linear-gradient(160deg, rgba(94, 234, 212, 0.13), var(--surface));
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 12px;
+    }
+    .kpi-l { font-size: 11px; color: var(--muted); }
+    .kpi-v { font-size: 18px; font-weight: 700; margin-top: 4px; color: var(--teal); }
+    .mono {
+      background: #0a0d0d;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      padding: 11px 12px;
+      font-size: 12px;
+      color: #cbd5d5;
+      word-break: break-all;
+      margin: 10px 0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .btn-primary {
+      width: 100%;
+      border: none;
+      border-radius: 15px;
+      padding: 13px 16px;
+      background: var(--teal-btn);
+      color: var(--teal-ink);
+      font-size: 14.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-sec {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 15px;
+      padding: 12px 16px;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 8px;
+    }
+
+    /* Нижняя закреплённая панель */
+    .checkout-wrap {
+      position: fixed;
+      left: 12px;
+      right: 12px;
+      bottom: 10px;
+      z-index: 60;
+      display: grid;
+      gap: 7px;
+    }
+    .checkout-bar {
+      background: rgba(15, 21, 21, 0.96);
+      backdrop-filter: blur(18px);
+      border: 1px solid rgba(94, 234, 212, 0.35);
+      border-radius: 22px;
+      padding: 10px 12px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
+    }
+    .checkout-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+      padding: 0 4px 7px;
+    }
+    .checkout-cta {
+      width: 100%;
+      border: none;
+      border-radius: 16px;
+      padding: 13px 16px;
+      background: linear-gradient(90deg, #5eead4, #99f6e4);
+      color: var(--teal-ink);
+      font-size: 15px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+    }
+    .disc-pill {
+      background: rgba(6, 33, 31, 0.16);
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+    .dock {
+      background: rgba(17, 20, 20, 0.94);
+      backdrop-filter: blur(18px);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      padding: 5px;
+    }
+    .dock-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px;
+      border-radius: 13px;
+      cursor: pointer;
+    }
+    .dock-btn.active { background: var(--surface-2); color: var(--teal); }
+
+    .toast {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #132221;
+      border: 1px solid rgba(94, 234, 212, 0.45);
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      z-index: 120;
+      white-space: nowrap;
+    }
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 100;
+    }
+    .modal {
+      width: 100%;
+      max-width: 340px;
+      background: #121717;
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 20px;
+      text-align: center;
+    }
+    .modal p { color: var(--muted); font-size: 13px; line-height: 1.5; margin: 10px 0 14px; }
+    .qr-box { width: 160px; height: 160px; margin: 10px auto 0; background: #fff; border-radius: 14px; padding: 10px; }
+    .qr-box img { width: 100%; height: 100%; object-fit: contain; }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="brand-chip"><span class="dot"></span> VPN Desk</div>
+    <div class="top-actions">
+      <button class="top-btn" onclick="openHapp()">Happ</button>
+      <button class="top-btn" onclick="openQR()">QR</button>
+      <button class="top-btn" onclick="openSupport()">Помощь</button>
+    </div>
+  </header>
+
+  <section id="tab-plans">
+    <div class="hero-head">
+      <div class="hero-h1">Выберите срок —<br /><span>остальное включено</span></div>
+      <div class="hero-sub">Все страны, защита трафика и до 4 устройств в подписке Happ.</div>
+    </div>
+
+    <div class="term-card active" data-term="12m" onclick="pickTerm('12m')">
+      <div class="best-ribbon">Лучший выбор</div>
+      <div class="term-top">
+        <div>
+          <div class="term-title">12 месяцев</div>
+          <div class="term-disc">скидка 25%</div>
+        </div>
+        <div class="term-price">150 ₽ <small>/ мес</small></div>
+      </div>
+      <div class="term-divider"></div>
+      <div class="term-bottom">
+        <span>Итого за 12 месяцев</span>
+        <span class="term-total"><span class="strike">2 388 ₽</span> → <strong>1 799 ₽</strong></span>
+      </div>
+    </div>
+
+    <div class="term-card" data-term="6m" onclick="pickTerm('6m')">
+      <div class="term-top">
+        <div>
+          <div class="term-title">6 месяцев</div>
+          <div class="term-disc">скидка 16%</div>
+        </div>
+        <div class="term-price">167 ₽ <small>/ мес</small></div>
+      </div>
+      <div class="term-divider"></div>
+      <div class="term-bottom">
+        <span>Итого за 6 месяцев</span>
+        <span class="term-total"><span class="strike">1 194 ₽</span> → <strong>999 ₽</strong></span>
+      </div>
+    </div>
+
+    <div class="term-card" data-term="3m" onclick="pickTerm('3m')">
+      <div class="term-top">
+        <div>
+          <div class="term-title">3 месяца</div>
+          <div class="term-disc">скидка 10%</div>
+        </div>
+        <div class="term-price">180 ₽ <small>/ мес</small></div>
+      </div>
+      <div class="term-divider"></div>
+      <div class="term-bottom">
+        <span>Итого за 3 месяца</span>
+        <span class="term-total"><span class="strike">597 ₽</span> → <strong>539 ₽</strong></span>
+      </div>
+    </div>
+
+    <div class="term-card" data-term="1m" onclick="pickTerm('1m')">
+      <div class="term-top">
+        <div>
+          <div class="term-title">1 месяц</div>
+          <div class="term-sub">чтобы попробовать</div>
+        </div>
+        <div class="term-price">199 ₽ <small>/ мес</small></div>
+      </div>
+      <div class="term-divider"></div>
+      <div class="term-bottom">
+        <span>Оплата каждый месяц</span>
+        <span class="term-total"><strong>199 ₽</strong></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="devices-head">
+        <div>
+          <div class="devices-title">Количество устройств</div>
+          <div class="devices-sub">
+            В тариф включены 2 устройства (максимум 4 в подписке).<br />
+            Дополнительные слоты: +50 ₽ / мес каждое.
+          </div>
+        </div>
+      </div>
+      <div class="stepper">
+        <button class="step-btn" onclick="changeDevices(-1)">−</button>
+        <div class="step-val" id="devCount">4</div>
+        <button class="step-btn" onclick="changeDevices(1)">+</button>
+      </div>
+    </div>
+
+    <div class="trust-grid">
+      <div class="trust-card">
+        <div class="trust-ico">✓</div>
+        <div class="trust-text">Работает в России. Проверено <span class="trust-accent">30 декабря 2026</span></div>
+      </div>
+      <div class="trust-card">
+        <div class="trust-ico">↻</div>
+        <div class="trust-text">Полная гарантия работы сервиса или вернём деньги</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="devices-title">До 4 устройств в одной подписке</div>
+      <div class="devices-sub">Подключайте смартфон, ПК и планшет одновременно в Happ.</div>
+      <div class="device-preview">
+        <div class="dev-row"><span>iPhone · Happ</span><span style="color:var(--teal)">Активно</span></div>
+        <div class="dev-row"><span>MacBook / ПК · Happ</span><span style="color:var(--muted)">В сети</span></div>
+      </div>
+    </div>
+
+    <div class="card" id="paySection">
+      <div class="promo-row">
+        <input id="promoInput" class="input" placeholder="Промокод (например, DESK20)" />
+        <button class="top-btn" onclick="applyPromo()">ОК</button>
+      </div>
+      <div class="pay-row" onclick="pay('stars')"><span>Telegram Stars</span><span>›</span></div>
+      <div class="pay-row" onclick="pay('yoomoney')"><span>Карта РФ / ЮMoney</span><span>›</span></div>
+      <div class="pay-row" onclick="toast('Криптовалюта — скоро')"><span>TON / USDT</span><span class="soon">Скоро</span></div>
+    </div>
+  </section>
+
+  <section id="tab-key" class="hidden">
+    <div class="card">
+      <div class="devices-title">Подключение к Happ</div>
+      <div class="devices-sub">Лимит слотов: <b id="keyDevLabel">4 устройства</b> · Статус: <b style="color:var(--teal)">Активна</b></div>
+      <div class="mono" id="subBox">https://example.com/sub/your-token-here</div>
+      <button class="btn-primary" onclick="openHapp()">Добавить в Happ</button>
+      <button class="btn-sec" onclick="copyText(SUB_URL)">Скопировать ключ</button>
+      <button class="btn-sec" onclick="openQR()">Показать QR-код</button>
+    </div>
+  </section>
+
+  <section id="tab-ref" class="hidden">
+    <div class="kpi-3">
+      <div class="kpi"><div class="kpi-l">Друзей</div><div class="kpi-v" id="refCount">0</div></div>
+      <div class="kpi"><div class="kpi-l">Бонус</div><div class="kpi-v">+7 дн.</div></div>
+      <div class="kpi"><div class="kpi-l">Баланс</div><div class="kpi-v" id="refDays">0 дн.</div></div>
+    </div>
+    <div class="card">
+      <div class="devices-title">Ваша ссылка VPN Desk</div>
+      <div class="mono" id="refBox">https://t.me/desk_vpn_bot?startapp=ref_demo</div>
+      <button class="btn-primary" onclick="copyText(REF_URL)">Скопировать ссылку</button>
+      <button class="btn-sec" onclick="shareRef()">Поделиться с другом</button>
+    </div>
+  </section>
+
+  <div class="checkout-wrap">
+    <div class="checkout-bar" id="checkoutBar">
+      <div class="checkout-meta">
+        <span id="barTerm">12 месяцев · 4 устр.</span>
+        <span id="barPerDay">5,18 ₽ / день</span>
+      </div>
+      <button class="checkout-cta" onclick="openPaySheet()">
+        <span>Оплатить</span>
+        <strong id="barFinal">1 899 ₽</strong>
+        <span class="strike" id="barOld">2 488 ₽</span>
+        <span class="disc-pill" id="barDisc">-25%</span>
+      </button>
+    </div>
+
+    <nav class="dock">
+      <button class="dock-btn active" onclick="goTab('plans', 0)">Тарифы</button>
+      <button class="dock-btn" onclick="goTab('key', 1)">Ключ Happ</button>
+      <button class="dock-btn" onclick="goTab('ref', 2)">Рефералы</button>
+    </nav>
+  </div>
+
+  <div id="qrModal" class="modal-bg hidden" onclick="closeModal('qrModal')">
+    <div class="modal" onclick="event.stopPropagation()">
+      <h3>QR для Happ</h3>
+      <div class="qr-box"><img id="qrImg" alt="QR" src="" /></div>
+      <p>Сканируйте с другого устройства для импорта подписки.</p>
+      <button class="btn-primary" onclick="closeModal('qrModal')">Закрыть</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    const tg = window.Telegram?.WebApp;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+      tg.setHeaderColor?.('#0d1616');
+      tg.setBackgroundColor?.('#050707');
+    }
+
+    const BOT_USERNAME = "desk_vpn_bot";
+    const SUPPORT_URL = "https://t.me/vpndesk_help_bot";
+    const API_BASE = "";
+    let SUB_URL = "https://example.com/sub/your-token-here";
+
+    const uid = tg?.initDataUnsafe?.user?.id || "demo";
+    const REF_URL = `https://t.me/${BOT_USERNAME}?startapp=ref_${uid}`;
+    document.getElementById("refBox").textContent = REF_URL;
+    document.getElementById("subBox").textContent = SUB_URL;
+
+    const termMeta = {
+      "12m": { label: "12 месяцев", days: 365, months: 12, old: 2388, price: 1799, disc: 25 },
+      "6m":  { label: "6 месяцев",  days: 180, months: 6,  old: 1194, price: 999,  disc: 16 },
+      "3m":  { label: "3 месяца",   days: 90,  months: 3,  old: 597,  price: 539,  disc: 10 },
+      "1m":  { label: "1 месяц",    days: 30,  months: 1,  old: 199,  price: 199,  disc: 0 }
+    };
+
+    let currentTerm = "12m";
+    let devices = 4;
+    let promoDiscount = 0;
+
+    function goTab(name, idx) {
+      ["plans", "key", "ref"].forEach(t => document.getElementById("tab-" + t).classList.add("hidden"));
+      document.getElementById("tab-" + name).classList.remove("hidden");
+      document.querySelectorAll(".dock-btn").forEach((b, i) => b.classList.toggle("active", i === idx));
+      document.getElementById("checkoutBar").classList.toggle("hidden", name !== "plans");
+    }
+
+    function pickTerm(termId) {
+      currentTerm = termId;
+      document.querySelectorAll(".term-card").forEach(c => c.classList.toggle("active", c.dataset.term === termId));
+      renderCheckout();
+    }
+
+    function changeDevices(delta) {
+      devices = Math.min(4, Math.max(1, devices + delta));
+      document.getElementById("devCount").textContent = devices;
+      document.getElementById("keyDevLabel").textContent = `${devices} устройства`;
+      renderCheckout();
+    }
+
+    function applyPromo() {
+      const code = document.getElementById("promoInput").value.trim().toUpperCase();
+      promoDiscount = (code === "DESK20" || code === "NOVA20") ? 0.2 : 0;
+      toast(promoDiscount ? "Промокод применён: -20%" : "Промокод не найден");
+      renderCheckout();
+    }
+
+    function renderCheckout() {
+      const t = termMeta[currentTerm];
+      const extraTotal = Math.max(0, devices - 2) * 50 * t.months;
+      const finalPrice = Math.round((t.price + extraTotal) * (1 - promoDiscount));
+      const oldPrice = t.old + extraTotal;
+      const perDay = (finalPrice / t.days).toFixed(2).replace(".", ",");
+
+      document.getElementById("barTerm").textContent = `${t.label} · ${devices} устр.`;
+      document.getElementById("barPerDay").textContent = `${perDay} ₽ / день`;
+      document.getElementById("barFinal").textContent = `${finalPrice.toLocaleString("ru-RU")} ₽`;
+
+      const oldEl = document.getElementById("barOld");
+      const discEl = document.getElementById("barDisc");
+      const hasDiscount = finalPrice < oldPrice;
+      oldEl.textContent = `${oldPrice.toLocaleString("ru-RU")} ₽`;
+      oldEl.style.display = hasDiscount ? "inline" : "none";
+
+      const effDisc = promoDiscount ? Math.min(90, t.disc + 20) : t.disc;
+      discEl.textContent = effDisc ? `-${effDisc}%` : "";
+      discEl.style.display = effDisc ? "inline-block" : "none";
+    }
+
+    function openPaySheet() {
+      document.getElementById("paySection").scrollIntoView({ behavior: "smooth", block: "center" });
+      toast("Выберите способ оплаты");
+    }
+
+    async function pay(method) {
+      const t = termMeta[currentTerm];
+      const extraTotal = Math.max(0, devices - 2) * 50 * t.months;
+      const amount = Math.round((t.price + extraTotal) * (1 - promoDiscount));
+      toast(`Счёт: ${currentTerm} · ${devices} устр. · ${amount} ₽ (${method})`);
+      if (!API_BASE || !tg?.initData) return;
+      const r = await fetch(`${API_BASE}/api/invoice`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ term: currentTerm, devices, amount, method, initData: tg.initData })
+      });
+      const d = await r.json();
+      if (d.invoice_url && tg?.openInvoice) tg.openInvoice(d.invoice_url);
+    }
+
+    function openHapp() { window.location.href = "happ://add/" + SUB_URL; toast("Открываем Happ..."); }
+    function copyText(txt) { navigator.clipboard.writeText(txt).then(() => toast("Скопировано")); }
+    function openQR() {
+      document.getElementById("qrImg").src = "https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=" + encodeURIComponent(SUB_URL);
+      document.getElementById("qrModal").classList.remove("hidden");
+    }
+    function closeModal(id) { document.getElementById(id).classList.add("hidden"); }
+    function shareRef() {
+      const url = `https://t.me/share/url?url=${encodeURIComponent(REF_URL)}&text=${encodeURIComponent("VPN Desk — подключи по ссылке")}`;
+      tg?.openTelegramLink ? tg.openTelegramLink(url) : window.open(url, "_blank");
+    }
+    function openSupport() {
+      const url = uid !== "demo" ? `${SUPPORT_URL}?start=uid_${uid}` : SUPPORT_URL;
+      tg?.openTelegramLink ? tg.openTelegramLink(url) : window.open(url, "_blank");
+    }
+    function toast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(window.__t);
+      window.__t = setTimeout(() => el.classList.add("hidden"), 2000);
+    }
+
+    renderCheckout();
+  </script>
+</body>
+</html>
