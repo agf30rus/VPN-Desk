@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>VPN Desk</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #020510;
+      --glass: rgba(11, 44, 177, 0.16);
+      --glass-strong: rgba(25, 81, 252, 0.24);
+      --line: rgba(203, 233, 253, 0.16);
+      --line-glow: rgba(55, 129, 252, 0.65);
+      --text: #f4f8ff;
+      --muted: #9bb3d9;
+      --blue-deep: #03195b;
+      --blue-mid: #0b2cb1;
+      --blue-bright: #1951fc;
+      --blue-light: #3781fc;
+      --ice: #cbe9fd;
+      --green: #30d158;
+      --amber: #ff9f0a;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      font-variant-numeric: tabular-nums;
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(ellipse 95% 42% at 50% 0%, rgba(55, 129, 252, 0.42) 0%, rgba(11, 44, 177, 0.22) 48%, transparent 78%),
+        linear-gradient(180deg, #061238 0%, #020510 55%, #000000 100%);
+      background-repeat: no-repeat;
+      background-attachment: fixed;
+      color: var(--text);
+      min-height: 100vh;
+      padding: 16px 16px 110px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .hidden { display: none !important; }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+    }
+    .brand { font-size: 20px; font-weight: 700; letter-spacing: -0.3px; }
+    .demo-switch {
+      display: inline-flex;
+      background: rgba(3, 25, 91, 0.55);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 2px;
+      gap: 2px;
+      backdrop-filter: blur(12px);
+    }
+    .demo-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 5px 8px;
+      border-radius: 9px;
+      cursor: pointer;
+    }
+    .demo-btn.active {
+      background: linear-gradient(180deg, var(--blue-light), var(--blue-bright));
+      color: #fff;
+    }
+
+    .card {
+      position: relative;
+      background: linear-gradient(160deg, rgba(55, 129, 252, 0.16), rgba(3, 25, 91, 0.36) 55%, rgba(6, 12, 30, 0.85));
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      padding: 18px;
+      margin-bottom: 12px;
+      backdrop-filter: blur(18px);
+      box-shadow: inset 0 1px 0 rgba(203, 233, 253, 0.25), 0 14px 32px rgba(2, 5, 16, 0.65);
+    }
+    .label { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    .status-row { display: flex; align-items: center; gap: 8px; font-size: 20px; font-weight: 700; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 10px var(--green); }
+    .dot.off { background: var(--muted); box-shadow: none; }
+    .sub-caption { font-size: 13px; color: var(--muted); margin-top: 6px; }
+
+    .btn {
+      width: 100%;
+      border: none;
+      border-radius: 16px;
+      padding: 14px 16px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.1s ease, opacity 0.15s ease;
+    }
+    .btn:active { transform: scale(0.99); opacity: 0.92; }
+    .btn-primary {
+      background: linear-gradient(180deg, var(--blue-light) 0%, var(--blue-bright) 100%);
+      color: #fff;
+      margin-top: 14px;
+      border: 1px solid rgba(203, 233, 253, 0.35);
+      box-shadow: 0 10px 26px rgba(25, 81, 252, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    }
+    .btn-secondary {
+      background: rgba(11, 44, 177, 0.24);
+      color: var(--ice);
+      border: 1px solid var(--line);
+      margin-top: 8px;
+      backdrop-filter: blur(12px);
+    }
+    .link-copy {
+      display: block;
+      width: 100%;
+      margin-top: 12px;
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 12.5px;
+      text-align: center;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      cursor: pointer;
+    }
+
+    /* Тарифы */
+    .seg-grid { display: grid; gap: 8px; }
+    .seg-4 { grid-template-columns: repeat(4, 1fr); }
+    .seg-3 { grid-template-columns: repeat(3, 1fr); }
+    .seg-item {
+      background: rgba(3, 25, 91, 0.35);
+      border: 1px solid var(--line);
+      color: var(--muted);
+      border-radius: 14px;
+      padding: 11px 6px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .seg-item.active {
+      background: linear-gradient(180deg, rgba(55, 129, 252, 0.45), rgba(25, 81, 252, 0.25));
+      border-color: var(--line-glow);
+      color: #fff;
+      box-shadow: inset 0 1px 0 rgba(203, 233, 253, 0.35);
+    }
+    .promo-row { display: flex; gap: 8px; }
+    .input {
+      flex: 1;
+      background: rgba(2, 5, 16, 0.72);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 11px 12px;
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+    }
+    .input:focus { border-color: var(--blue-light); }
+    .promo-apply {
+      background: rgba(25, 81, 252, 0.28);
+      border: 1px solid var(--line);
+      color: var(--ice);
+      border-radius: 14px;
+      padding: 0 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .price-note {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 10px;
+    }
+
+    /* Профиль */
+    .row-between {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .mono-val { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 15px; font-weight: 600; }
+    .mini-btn {
+      background: rgba(25, 81, 252, 0.24);
+      border: 1px solid var(--line);
+      color: var(--ice);
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .footer-links {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 14px;
+      font-size: 13px;
+      color: var(--muted);
+      flex-wrap: wrap;
+    }
+    .footer-links button {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    /* Нижний таббар */
+    .tabbar {
+      position: fixed;
+      left: 14px;
+      right: 14px;
+      bottom: 12px;
+      background: rgba(5, 16, 52, 0.86);
+      backdrop-filter: blur(22px);
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      padding: 6px;
+      z-index: 40;
+      box-shadow: inset 0 1px 0 rgba(203, 233, 253, 0.2), 0 12px 30px rgba(0, 0, 0, 0.65);
+    }
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 9px 6px;
+      border-radius: 16px;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: linear-gradient(180deg, rgba(55, 129, 252, 0.36), rgba(11, 44, 177, 0.36));
+      color: #fff;
+    }
+
+    /* Шторки */
+    .sheet-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.68);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: flex-end;
+      z-index: 90;
+    }
+    .sheet {
+      width: 100%;
+      background: linear-gradient(180deg, #0b2266 0%, #050a1a 100%);
+      border-top: 1px solid var(--line-glow);
+      border-radius: 24px 24px 0 0;
+      padding: 18px 16px 28px;
+    }
+    .sheet-title { font-size: 16px; font-weight: 700; margin-bottom: 12px; }
+    .sheet-item {
+      width: 100%;
+      background: rgba(25, 81, 252, 0.16);
+      border: 1px solid var(--line);
+      color: var(--text);
+      border-radius: 15px;
+      padding: 14px;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .sheet-item.disabled { opacity: 0.72; }
+    .badge-soon {
+      font-size: 11px;
+      color: var(--amber);
+      background: rgba(255, 159, 10, 0.14);
+      border: 1px solid rgba(255, 159, 10, 0.35);
+      padding: 3px 8px;
+      border-radius: 8px;
+    }
+
+    .toast {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(11, 44, 177, 0.92);
+      border: 1px solid var(--line-glow);
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      z-index: 120;
+      white-space: nowrap;
+      backdrop-filter: blur(12px);
+    }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="brand">VPN Desk</div>
+    <div class="demo-switch" title="Переключатель состояния для проверки">
+      <button class="demo-btn active" id="modeActive" onclick="setSubActive(true)">Активна</button>
+      <button class="demo-btn" id="modeOff" onclick="setSubActive(false)">Нет подписки</button>
+    </div>
+  </header>
+
+  <!-- 1. ГЛАВНАЯ -->
+  <section id="tab-home">
+    <div class="card">
+      <div class="label">Статус подписки</div>
+      <div class="status-row">
+        <span class="dot" id="statusDot"></span>
+        <span id="statusText">Активна до 15.02.2027</span>
+      </div>
+      <div class="sub-caption" id="statusCaption">Доступно подключение через клиент Happ</div>
+
+      <button class="btn btn-primary" id="mainActionBtn" onclick="onMainAction()">Подключить в Happ</button>
+      <button class="btn btn-secondary" onclick="openSheet('happSheet')">Скачать Happ</button>
+      <button class="link-copy" onclick="copyKey()">Скопировать ключ вручную</button>
+    </div>
+  </section>
+
+  <!-- 2. ТАРИФЫ -->
+  <section id="tab-plans" class="hidden">
+    <div class="card">
+      <div class="label">Срок</div>
+      <div class="seg-grid seg-4" id="termGroup">
+        <button class="seg-item active" data-term="1m" onclick="pickTerm('1m')">1 мес</button>
+        <button class="seg-item" data-term="3m" onclick="pickTerm('3m')">3 мес</button>
+        <button class="seg-item" data-term="6m" onclick="pickTerm('6m')">6 мес</button>
+        <button class="seg-item" data-term="1y" onclick="pickTerm('1y')">1 год</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="label">Устройства</div>
+      <div class="seg-grid seg-3" id="devGroup">
+        <button class="seg-item" data-dev="1" onclick="pickDevices(1)">1</button>
+        <button class="seg-item active" data-dev="3" onclick="pickDevices(3)">3</button>
+        <button class="seg-item" data-dev="5" onclick="pickDevices(5)">5</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="label">Промокод</div>
+      <div class="promo-row">
+        <input id="promoInput" class="input" placeholder="Введите код" />
+        <button class="promo-apply" onclick="applyPromo()">Применить</button>
+      </div>
+      <div class="price-note">
+        <span id="planSummary">1 мес · 3 устройства</span>
+        <span id="discountLabel">Без скидки</span>
+      </div>
+    </div>
+
+    <button class="btn btn-primary" style="margin-top:4px;" onclick="openSheet('paySheet')">
+      Перейти к оплате • <span id="payAmount">299</span> ₽
+    </button>
+  </section>
+
+  <!-- 3. ПРОФИЛЬ -->
+  <section id="tab-profile" class="hidden">
+    <div class="card">
+      <div class="label">Ваш ID</div>
+      <div class="row-between">
+        <span class="mono-val" id="userIdText">123456789</span>
+        <button class="mini-btn" onclick="copyText(userIdText)">Скопировать</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="label">Рефералка</div>
+      <div class="row-between">
+        <span style="font-size:14px;font-weight:600;">Дарим +7 дней за каждого друга</span>
+        <button class="mini-btn" onclick="inviteFriend()">Пригласить</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="label">Мои устройства</div>
+      <div class="row-between">
+        <span style="font-size:14px;font-weight:600;" id="sessionsText">Подключено: 2 из 3</span>
+        <button class="mini-btn" onclick="resetSessions()">Сбросить сессии</button>
+      </div>
+    </div>
+
+    <button class="btn btn-secondary" onclick="openSupport()">Написать в поддержку</button>
+    <div class="footer-links">
+      <button onclick="openSheet('infoGuide')">Инструкция</button>
+      <span>•</span>
+      <button onclick="openSheet('infoTerms')">Оферта</button>
+    </div>
+  </section>
+
+  <nav class="tabbar">
+    <button class="tab-btn active" data-tab="home" onclick="goTab('home')">Главная</button>
+    <button class="tab-btn" data-tab="plans" onclick="goTab('plans')">Тарифы</button>
+    <button class="tab-btn" data-tab="profile" onclick="goTab('profile')">Профиль</button>
+  </nav>
+
+  <div id="happSheet" class="sheet-bg hidden" onclick="closeSheet('happSheet')">
+    <div class="sheet" onclick="event.stopPropagation()">
+      <div class="sheet-title">Скачать Happ</div>
+      <button class="sheet-item" onclick="openExternal('https://apps.apple.com/app/happ-proxy-utility/id6504287215')"><span>iOS (App Store)</span><span>›</span></button>
+      <button class="sheet-item" onclick="openExternal('https://play.google.com/store/apps/details?id=com.happproxy')"><span>Android (Google Play)</span><span>›</span></button>
+      <button class="sheet-item" onclick="openExternal('https://github.com/Happproxy/happ-desktop/releases')"><span>Windows / macOS</span><span>›</span></button>
+      <button class="btn btn-secondary" onclick="closeSheet('happSheet')">Закрыть</button>
+    </div>
+  </div>
+
+  <div id="paySheet" class="sheet-bg hidden" onclick="closeSheet('paySheet')">
+    <div class="sheet" onclick="event.stopPropagation()">
+      <div class="sheet-title">Способ оплаты • <span id="sheetAmount">299</span> ₽</div>
+      <button class="sheet-item" onclick="startPay('sbp')"><span>⚡️ СБП / Карта РФ</span><span>›</span></button>
+      <button class="sheet-item" onclick="startPay('stars')"><span>⭐️ Telegram Stars</span><span>›</span></button>
+      <button class="sheet-item disabled" onclick="cryptoSoon()"><span>🪙 Криптовалюта</span><span class="badge-soon">Скоро</span></button>
+      <button class="btn btn-secondary" onclick="closeSheet('paySheet')">Отмена</button>
+    </div>
+  </div>
+
+  <div id="infoGuide" class="sheet-bg hidden" onclick="closeSheet('infoGuide')">
+    <div class="sheet" onclick="event.stopPropagation()">
+      <div class="sheet-title">Инструкция</div>
+      <div class="sub-caption" style="line-height:1.55;">
+        1. Оформите тариф во вкладке «Тарифы».<br />
+        2. Установите Happ и нажмите «Подключить в Happ» (или скопируйте ключ вручную).<br />
+        3. При необходимости сбросьте старые сессии в «Профиле».
+      </div>
+      <button class="btn btn-secondary" onclick="closeSheet('infoGuide')">Понятно</button>
+    </div>
+  </div>
+
+  <div id="infoTerms" class="sheet-bg hidden" onclick="closeSheet('infoTerms')">
+    <div class="sheet" onclick="event.stopPropagation()">
+      <div class="sheet-title">Оферта</div>
+      <div class="sub-caption" style="line-height:1.55;">
+        Подписка VPN Desk предоставляется на выбранный срок и число устройств. Поддержка: @vpndesk_help_bot.
+      </div>
+      <button class="btn btn-secondary" onclick="closeSheet('infoTerms')">Закрыть</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    const tg = window.Telegram?.WebApp;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+      tg.setHeaderColor?.('#061238');
+      tg.setBackgroundColor?.('#020510');
+    }
+
+    const BOT_USERNAME = "desk_vpn_bot";
+    const SUPPORT_URL = "https://t.me/vpndesk_help_bot";
+    const API_BASE = "";
+    let SUB_KEY = "vless://demo-sub-key@vpn.desk:443#VPN-Desk";
+
+    const userIdText = String(tg?.initDataUnsafe?.user?.id || "123456789");
+    document.getElementById("userIdText").textContent = userIdText;
+
+    let hasSub = true;
+    let term = "1m";
+    let devices = 3;
+    let connectedDevices = 2;
+    let discount = 0;
+
+    const termPrices = { "1m": 199, "3m": 539, "6m": 999, "1y": 1799 };
+    const termLabels = { "1m": "1 мес", "3m": "3 мес", "6m": "6 мес", "1y": "1 год" };
+    const devAddon = { 1: 0, 3: 100, 5: 220 };
+
+    function goTab(name) {
+      ["home", "plans", "profile"].forEach(t => document.getElementById("tab-" + t).classList.toggle("hidden", t !== name));
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
+    }
+
+    function setSubActive(active) {
+      hasSub = active;
+      document.getElementById("modeActive").classList.toggle("active", active);
+      document.getElementById("modeOff").classList.toggle("active", !active);
+      document.getElementById("statusDot").classList.toggle("off", !active);
+      document.getElementById("statusText").textContent = active ? "Активна до 15.02.2027" : "Подписка не активна";
+      document.getElementById("statusCaption").textContent = active
+        ? "Доступно подключение через клиент Happ"
+        : "Оформите тариф, чтобы получить ключ доступа";
+      document.getElementById("mainActionBtn").textContent = active ? "Подключить в Happ" : "Выбрать тариф";
+    }
+
+    function onMainAction() {
+      if (!hasSub) return goTab("plans");
+      window.location.href = "happ://add/" + encodeURIComponent(SUB_KEY);
+      toast("Запускаем Happ...");
+    }
+
+    function copyKey() { copyText(SUB_KEY); }
+
+    function pickTerm(val) {
+      term = val;
+      document.querySelectorAll("#termGroup .seg-item").forEach(b => b.classList.toggle("active", b.dataset.term === val));
+      calcPrice();
+    }
+
+    function pickDevices(val) {
+      devices = val;
+      document.querySelectorAll("#devGroup .seg-item").forEach(b => b.classList.toggle("active", Number(b.dataset.dev) === val));
+      calcPrice();
+    }
+
+    function applyPromo() {
+      const code = document.getElementById("promoInput").value.trim().toUpperCase();
+      discount = (code === "DESK20" || code === "NOVA20") ? 0.2 : 0;
+      document.getElementById("discountLabel").textContent = discount ? "Скидка 20%" : "Без скидки";
+      toast(discount ? "Промокод применён" : "Промокод не найден");
+      calcPrice();
+    }
+
+    function getTotal() {
+      const raw = (termPrices[term] || 199) + (devAddon[devices] || 0);
+      return Math.round(raw * (1 - discount));
+    }
+
+    function calcPrice() {
+      const total = getTotal();
+      document.getElementById("payAmount").textContent = total;
+      document.getElementById("sheetAmount").textContent = total;
+      document.getElementById("planSummary").textContent = `${termLabels[term]} · ${devices} устройств`;
+    }
+
+    async function startPay(method) {
+      const total = getTotal();
+      closeSheet("paySheet");
+      toast(`Переход к оплате: ${method.toUpperCase()} • ${total} ₽`);
+      if (!API_BASE || !tg?.initData) return;
+      const res = await fetch(`${API_BASE}/api/invoice`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ term, devices, amount: total, method, initData: tg.initData })
+      });
+      const data = await res.json();
+      if (data.invoice_url && tg?.openInvoice) tg.openInvoice(data.invoice_url);
+    }
+
+    function cryptoSoon() { toast("Оплата криптовалютой скоро появится"); }
+
+    function inviteFriend() {
+      const ref = `https://t.me/${BOT_USERNAME}?startapp=ref_${userIdText}`;
+      const share = `https://t.me/share/url?url=${encodeURIComponent(ref)}&text=${encodeURIComponent("VPN Desk — +7 дней за друга")}`;
+      tg?.openTelegramLink ? tg.openTelegramLink(share) : window.open(share, "_blank");
+    }
+
+    function resetSessions() {
+      connectedDevices = 0;
+      document.getElementById("sessionsText").textContent = `Подключено: ${connectedDevices} из ${devices}`;
+      toast("Сессии сброшены");
+    }
+
+    function openSupport() {
+      const url = `${SUPPORT_URL}?start=uid_${userIdText}`;
+      tg?.openTelegramLink ? tg.openTelegramLink(url) : window.open(url, "_blank");
+    }
+
+    function openExternal(url) {
+      closeSheet("happSheet");
+      tg?.openLink ? tg.openLink(url) : window.open(url, "_blank");
+    }
+
+    function openSheet(id) { document.getElementById(id).classList.remove("hidden"); }
+    function closeSheet(id) { document.getElementById(id).classList.add("hidden"); }
+
+    function copyText(txt) {
+      navigator.clipboard?.writeText(txt).then(() => toast("Скопировано")).catch(() => toast("Не удалось скопировать"));
+    }
+
+    function toast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.add("hidden"), 2000);
+    }
+
+    calcPrice();
+  </script>
+</body>
+</html>
