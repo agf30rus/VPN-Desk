@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VPN Desk — Менеджер устройств</title>
+  <style>
+    :root {
+      --bg: #080a05;
+      --card: rgba(20, 26, 12, 0.85);
+      --border: rgba(154, 184, 60, 0.35);
+      --accent: #9ab83c;
+      --text: #eef3df;
+      --muted: #9ca688;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at 50% 0%, #1d270e, var(--bg) 65%);
+      color: var(--text);
+      display: grid;
+      place-items: center;
+      padding: 16px;
+    }
+    .panel {
+      width: 100%;
+      max-width: 420px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 18px;
+      backdrop-filter: blur(16px);
+    }
+    .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .box {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+      background: rgba(10, 14, 6, 0.65);
+    }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .controls { display: flex; align-items: center; gap: 10px; }
+    button {
+      border: 1px solid var(--border);
+      background: rgba(154, 184, 60, 0.14);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 8px 12px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button.primary { background: var(--accent); color: #101507; border-color: var(--accent); }
+    .device {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 12px;
+      border: 1px solid rgba(154, 184, 60, 0.2);
+      border-radius: 12px;
+      margin-top: 8px;
+    }
+    .toast {
+      margin-top: 10px;
+      font-size: 13px;
+      color: var(--accent);
+      min-height: 18px;
+    }
+  </style>
+</head>
+<body>
+  <div class="panel">
+    <div class="head">
+      <div>
+        <div style="font-size:18px;font-weight:700;">Менеджер устройств</div>
+        <div class="muted" id="subtitle">Подключено: 0 из 2 слотов</div>
+      </div>
+      <button id="reset-demo" type="button">Сброс</button>
+    </div>
+
+    <div class="box row">
+      <div>
+        <div style="font-weight:600;">Лимит слотов</div>
+        <div class="muted">Базово 2 · доп. слот: +50 ₽/мес</div>
+        <div id="price-summary" style="margin-top:4px;font-size:14px;">Итого: 199 ₽/мес</div>
+      </div>
+      <div class="controls">
+        <button id="btn-minus" type="button">−</button>
+        <span id="limit-value" style="min-width:20px;text-align:center;font-weight:700;">2</span>
+        <button id="btn-plus" type="button">+</button>
+      </div>
+    </div>
+
+    <div class="box row" id="confirm-box" style="display:none;">
+      <div>
+        <div id="confirm-title" style="font-weight:600;">Новый лимит</div>
+        <div class="muted" id="confirm-sub">К оплате</div>
+      </div>
+      <button class="primary" id="btn-confirm" type="button">Подтвердить</button>
+    </div>
+
+    <div class="box" id="pay-box" style="display:none;">
+      <div style="font-weight:600;margin-bottom:6px;">Оплата расширения</div>
+      <div class="muted" id="pay-details" style="margin-bottom:10px;"></div>
+      <button class="primary" id="btn-pay-complete" type="button">Оплатить и открыть слот</button>
+    </div>
+
+    <div class="box">
+      <div class="muted" style="margin-bottom:6px;">Устройства подписки</div>
+      <div id="devices-list"></div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'vpndesk_devices_v1';
+    const BASE_SLOTS = 2;
+    const BASE_PRICE = 199;
+    const EXTRA_SLOT_PRICE = 50;
+
+    const defaultDevices = [
+      { id: 'base-1', title: 'Устройство #1', tier: 'база', active: true },
+      { id: 'base-2', title: 'Устройство #2', tier: 'база', active: true }
+    ];
+
+    let state = loadState();
+
+    function loadState() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+        if (raw && Array.isArray(raw.devices)) {
+          return {
+            paidLimit: Math.max(BASE_SLOTS, Number(raw.paidLimit) || BASE_SLOTS),
+            draftLimit: Math.max(BASE_SLOTS, Number(raw.paidLimit) || BASE_SLOTS),
+            pendingLimit: null,
+            devices: ensureBaseDevices(raw.devices)
+          };
+        }
+      } catch (_) {}
+      return {
+        paidLimit: BASE_SLOTS,
+        draftLimit: BASE_SLOTS,
+        pendingLimit: null,
+        devices: defaultDevices.map(d => ({ ...d }))
+      };
+    }
+
+    function ensureBaseDevices(devices) {
+      const copy = devices.map(d => ({ ...d }));
+      for (let i = 1; i <= BASE_SLOTS; i++) {
+        const id = `base-${i}`;
+        if (!copy.some(d => d.id === id)) {
+          copy.unshift({ id, title: `Устройство #${i}`, tier: 'база', active: true });
+        }
+      }
+      return copy;
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        paidLimit: state.paidLimit,
+        devices: state.devices
+      }));
+    }
+
+    function calcMonthlyPrice(slots) {
+      const extra = Math.max(0, slots - BASE_SLOTS);
+      return { extra, total: BASE_PRICE + extra * EXTRA_SLOT_PRICE };
+    }
+
+    function setToast(msg) {
+      document.getElementById('toast').textContent = msg || '';
+    }
+
+    function render() {
+      const { extra, total } = calcMonthlyPrice(state.draftLimit);
+      const activeCount = state.devices.filter(d => d.active).length;
+
+      document.getElementById('subtitle').textContent =
+        `Подключено: ${activeCount} из ${state.paidLimit} слотов`;
+      document.getElementById('limit-value').textContent = state.draftLimit;
+      document.getElementById('price-summary').textContent = extra > 0
+        ? `Итого: ${total} ₽/мес (база ${BASE_PRICE} ₽ + ${extra * EXTRA_SLOT_PRICE} ₽)`
+        : `Итого: ${BASE_PRICE} ₽/мес`;
+
+      const confirmBox = document.getElementById('confirm-box');
+      if (state.draftLimit > state.paidLimit) {
+        const diff = (state.draftLimit - state.paidLimit) * EXTRA_SLOT_PRICE;
+        confirmBox.style.display = 'flex';
+        document.getElementById('confirm-title').textContent = `Новый лимит: ${state.draftLimit} слота`;
+        document.getElementById('confirm-sub').textContent = `Доплата: +${diff} ₽ (итого ${total} ₽/мес)`;
+      } else {
+        confirmBox.style.display = 'none';
+      }
+
+      const payBox = document.getElementById('pay-box');
+      if (state.pendingLimit && state.pendingLimit > state.paidLimit) {
+        const diff = (state.pendingLimit - state.paidLimit) * EXTRA_SLOT_PRICE;
+        payBox.style.display = 'block';
+        document.getElementById('pay-details').textContent =
+          `Подтверждён лимит ${state.pendingLimit} слотов. К оплате: +${diff} ₽.`;
+      } else {
+        payBox.style.display = 'none';
+      }
+
+      const list = document.getElementById('devices-list');
+      const visibleDevices = state.devices.slice(0, state.paidLimit);
+      list.innerHTML = visibleDevices.map((d, idx) => `
+        <div class="device">
+          <div>
+            <div style="font-weight:600;">${d.title}</div>
+            <div class="muted">${d.active ? 'Активно' : 'Выкл'} · ${d.tier}</div>
+          </div>
+          <div class="controls">
+            <button type="button" onclick="toggleDevice('${d.id}')">${d.active ? 'Выкл' : 'Вкл'}</button>
+            ${d.tier === 'доп' ? `<button type="button" onclick="removeExtra('${d.id}')">✕</button>` : ''}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function toggleDevice(id) {
+      const dev = state.devices.find(d => d.id === id);
+      if (!dev) return;
+      dev.active = !dev.active;
+      saveState();
+      render();
+    }
+
+    function removeExtra(id) {
+      state.devices = state.devices.filter(d => d.id !== id);
+      state.paidLimit = Math.max(BASE_SLOTS, state.devices.length);
+      state.draftLimit = state.paidLimit;
+      saveState();
+      render();
+      setToast('Доп. слот удалён');
+    }
+
+    document.getElementById('btn-plus').addEventListener('click', () => {
+      state.draftLimit += 1;
+      state.pendingLimit = null;
+      setToast('');
+      render();
+    });
+
+    document.getElementById('btn-minus').addEventListener('click', () => {
+      if (state.draftLimit <= BASE_SLOTS) {
+        setToast('Базовые 2 слота сохраняются в подписке');
+        return;
+      }
+      state.draftLimit -= 1;
+      state.pendingLimit = null;
+      setToast('');
+      render();
+    });
+
+    document.getElementById('btn-confirm').addEventListener('click', () => {
+      if (state.draftLimit <= state.paidLimit) return;
+      state.pendingLimit = state.draftLimit;
+      render();
+      setToast('Переход к оплате доп. слота');
+    });
+
+    document.getElementById('btn-pay-complete').addEventListener('click', () => {
+      if (!state.pendingLimit || state.pendingLimit <= state.paidLimit) return;
+      const prevLimit = state.paidLimit;
+      state.paidLimit = state.pendingLimit;
+      state.draftLimit = state.paidLimit;
+      state.pendingLimit = null;
+
+      for (let i = prevLimit + 1; i <= state.paidLimit; i++) {
+        state.devices.push({
+          id: `extra-${i}-${Date.now()}`,
+          title: `Устройство #${i}`,
+          tier: 'доп',
+          active: true
+        });
+      }
+      saveState();
+      render();
+      setToast(`Оплачено! Открыто слотов: ${state.paidLimit}`);
+    });
+
+    document.getElementById('reset-demo').addEventListener('click', () => {
+      localStorage.removeItem(STORAGE_KEY);
+      state = loadState();
+      render();
+      setToast('Демо-состояние сброшено');
+    });
+
+    render();
+  </script>
+</body>
+</html>
